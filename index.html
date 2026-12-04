@@ -1,0 +1,71 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<title>Свиток</title><style>
+:root{--bg:#0b0a10;--card:#15141c;--line:#262432;--tx:#e9e6f0;--mut:#8b869a;--ac:#e8863a;--hp:#d64545;--mp:#5b5bf0}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.5 Georgia,serif;padding-bottom:70px}
+h2,h3,button,nav,.mut{font-family:system-ui,sans-serif}.mut{color:var(--mut);font-size:13px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:12px}
+.card h3{margin:0 0 4px;color:var(--ac)}button{background:var(--ac);color:#111;border:0;border-radius:10px;padding:10px 14px;font-weight:600;margin:4px 4px 0 0}
+button.g{background:#24222e;color:var(--tx)}nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#100f16;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav a{flex:1;text-align:center;padding:14px;color:var(--mut)}nav a.on{color:var(--ac)}
+#chat{padding:12px 14px 120px}.u{margin:10px 0 10px 40px;background:#1c1b2b;border-radius:12px;padding:10px;font-style:italic}.a p{margin:.6em 0}
+.roll{font:13px monospace;color:var(--ac);border-left:3px solid var(--ac);padding-left:8px;margin:8px 0}
+#bar{position:fixed;bottom:0;left:0;right:0;display:flex;gap:6px;padding:8px 8px calc(8px + env(safe-area-inset-bottom));background:#100f16;border-top:1px solid var(--line)}
+#bar input{flex:1;background:var(--card);color:var(--tx);border:1px solid var(--line);border-radius:10px;padding:10px;font-size:16px}
+.bar{height:8px;background:#24222e;border-radius:4px;margin:4px 0 10px}.bar i{display:block;height:100%;border-radius:4px}
+#sheet{position:fixed;inset:0;background:#0b0a10f2;overflow:auto;padding:16px;display:none}
+.top{position:sticky;top:0;background:var(--bg);padding:10px 14px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line)}
+.tabs{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:12px}.row{display:flex;justify-content:space-between;align-items:center;margin:4px 0}#v input,#v textarea{width:100%;background:var(--card);color:var(--tx);border:1px solid var(--line);border-radius:10px;padding:10px;font:16px system-ui;margin:4px 0 10px}#bar input{margin:0}</style></head><body>
+<div id="v"></div><nav id="nav"><a data-t="cat" class="on">Каталог</a><a data-t="ses">Сессии</a></nav>
+<div id="sheet"></div>
+<script>
+const tg=Telegram.WebApp;tg.expand();const $=s=>document.querySelector(s),v=$('#v');
+const api=(p,b)=>fetch('/api/'+p,{method:b?'POST':'GET',headers:{'X-Init':tg.initData,'Content-Type':'application/json'},body:b?JSON.stringify(b):undefined}).then(r=>r.json());
+const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const par=t=>t.split(/\n+/).map(x=>`<p>${esc(x)}</p>`).join('');
+let sid,S,tab='h',T={h:'Герой',m:'Карта',f:'Фракции',q:'Квесты',p:'Память',z:'Склад',n:'Люди'};
+document.querySelectorAll('nav a').forEach(a=>a.onclick=()=>{document.querySelectorAll('nav a').forEach(x=>x.classList.remove('on'));a.classList.add('on');a.dataset.t=='cat'?cat():ses()});
+async function cat(){nav.style.display='flex';const [w,m]=await Promise.all([api('worlds'),api('myworlds')]);
+v.innerHTML=`<div class=card><button onclick="mk()">+ Создать свой мир</button></div>`+(m.length?`<h3 style="margin:12px">Мои миры</h3>`+m.map(x=>card(x,1)).join(''):'')+`<h3 style="margin:12px">Каталог</h3>`+w.map(x=>card(x)).join('')}
+function card(x,my){return `<div class=card><h3>${esc(x.title)}</h3><div class=mut>${esc(x.genre)}</div><p>${esc(x.tagline)}</p><div class=mut>${esc(x.desc)}</div><div>${['Воин','Плут','Маг'].map(a=>`<button onclick="go('${x.id}','${a}')">${a}</button>`).join('')}${my?`<button class=g onclick="delw('${x.id}')">Удалить</button>`:''}</div></div>`}
+const FLD=[['title','Название','i'],['genre','Жанр','i'],['tagline','Слоган','i'],['desc','Описание мира','t'],['rules','Правила мира: магия, технологии, законы','t'],['gm','Стиль мастера, например «мрачный нуар»','i'],['scene','Стартовая сцена','t'],['gold','Валюта: монет, кредитов…','i'],['locs','Локации, по строке: Название | описание. Первая это старт','t'],['facs','Фракции, по строке: Название | описание','t'],['quest','Первый квест: Название | описание','i']];
+function mk(){nav.style.display='none';v.innerHTML=`<div class=top><button class=g onclick="cat()">←</button><b>Новый мир</b><span></span></div><div style="padding:12px">${FLD.map(([k,l,t])=>`<label class=mut>${l}</label>${t=='i'?`<input id=f_${k}>`:`<textarea id=f_${k} rows=3></textarea>`}`).join('')}<button onclick="svw()">Создать мир</button></div>`}
+async function svw(){const b={};FLD.forEach(([k])=>b[k]=$('#f_'+k).value);const r=await api('world',b);if(r.detail){tg.showAlert(String(r.detail));return}cat()}
+async function delw(id){await api('world/del',{id});cat()}
+async function go(w,a){const r=await api('start',{world:w,arch:a,name:tg.initDataUnsafe?.user?.first_name});open_(r.sid)}
+async function ses(){const s=await api('sessions');v.innerHTML=s.length?s.map(x=>`<div class=card><h3>${x.world}</h3><div class=mut>${esc(x.hero)}</div><p class=mut>${esc(x.last)}…</p><button onclick="open_('${x.id}')">Продолжить</button><button class=g onclick="dels('${x.id}')">Удалить</button></div>`).join(''):'<p class=mut style="margin:20px">Сессий нет. Выбери мир в каталоге.</p>'}
+function dels(id){tg.showConfirm('Удалить игру?',async ok=>{if(ok){await api('session/del',{sid:id});ses()}})}
+async function open_(id){sid=id;nav.style.display='none';S=await api('session/'+id);
+v.innerHTML=`<div class=top><button class=g onclick="cat()">←</button><b>${S.title}</b><button class=g onclick="sh('h')">Герой${S.hero.points?' ●':''}</button></div><div id=chat></div><div id=bar><input id=in placeholder="Что вы делаете?"><button onclick="send()">➤</button></div>`;
+S.log.forEach(add);scroll(0,1e9);$('#in').onkeydown=e=>e.key=='Enter'&&send();if(S.hero.hp<=0)$('#bar').remove()}
+function add(m){$('#chat').insertAdjacentHTML('beforeend',m.role=='user'?`<div class=u>${esc(m.content)}</div>`:`<div class=a>${par(m.content)}</div>`)}
+let busy=0;async function send(){if(busy)return;busy=1;try{await send0()}finally{busy=0}}
+async function send0(){const i=$('#in'),t=i.value.trim();if(!t)return;i.value='';add({role:'user',content:t});$('#chat').insertAdjacentHTML('beforeend','<div class="mut" id=w>Мастер думает…</div>');scroll(0,1e9);
+const old=S.loc,oq=S.quests.length;let r;try{r=await api('turn',{sid,text:t})}catch(e){r={detail:'Нет связи с сервером'}}$('#w').remove();const c=$('#chat');
+if(r.detail||!r.text){c.insertAdjacentHTML('beforeend',`<div class=roll>${esc(r.detail||'Ошибка. Повтори ход.')}</div>`);scroll(0,1e9);return}
+S=r;
+if(r.roll){const q=r.roll;c.insertAdjacentHTML('beforeend',`<div class=roll>${q.stat}: d20=${q.d20} +${q.mod} против ${q.dc} → ${q.ok?'успех':'провал'}</div>`)}
+add({role:'assistant',content:r.text});
+if(r.loc!=old)c.insertAdjacentHTML('beforeend',`<div class=roll>Локация: ${esc(r.loc)}</div>`);
+if(r.quests.length>oq)c.insertAdjacentHTML('beforeend',`<div class=roll>Новый квест: ${esc(r.quests.at(-1).title)}</div>`);
+if(r.dead){c.insertAdjacentHTML('beforeend','<p class=roll>Здоровье 0. Герой погиб. Начни новую игру в каталоге.</p>');$('#bar').remove()}scroll(0,1e9)}
+function bar(n,a,b,c){return `<div>${n} ${a}/${b}</div><div class=bar><i style="width:${Math.min(100,100*a/b)}%;background:${c}"></i></div>`}
+function sh(t){tab=t||tab;const s=$('#sheet');s.style.display='block';
+s.innerHTML=`<div class=tabs>${Object.entries(T).map(([k,n])=>`<button class="${k==tab?'':'g'}" onclick="sh('${k}')">${n}</button>`).join('')}<button class=g onclick="$('#sheet').style.display='none'">✕</button></div>`+({h:H,m:M,f:F,q:Q,p:P,z:Z,n:N})[tab]()}
+async function sp(k){S={...S,...await api('spend',{sid,stat:k})};sh()}
+function H(){const h=S.hero;return `<h2>${esc(h.name)}, ур. ${h.level}</h2><div class=mut>${S.time}</div>${bar('Здоровье',h.hp,h.maxhp,'var(--hp)')}${bar('Мана',h.mana,h.maxmana,'var(--mp)')}${bar('Опыт',h.xp,h.level*150-100,'var(--ac)')}<div class=card>${h.points?`<b>Очков развития: ${h.points}</b><br>`:''}${Object.entries(h.stats).map(([k,x])=>`<div class=row>${k}: <b>${x}</b> (мод +${x/10|0})${h.points&&x<100?`<button class=g onclick="sp('${k}')">+1</button>`:''}</div>`).join('')}</div><div class=card>Деньги: ${h.gold}<br>Рюкзак: ${h.items.map(esc).join(', ')||'пусто'}</div><div class=card>Навыки: ${(h.skills||[]).map(esc).join(', ')||'нет'}</div>`}
+function M(){const L=S.w.locs,by=Object.fromEntries(L.map(l=>[l.n,l]));let e='',n='';
+L.forEach(l=>l.to.forEach(t=>{if(by[t]&&l.n<t)e+=`<line x1=${l.x} y1=${l.y} x2=${by[t].x} y2=${by[t].y} stroke="#3a3748" stroke-width=.8 />`}));
+L.forEach(l=>{const c=l.n==S.loc,k=S.seen.includes(l.n);n+=`<circle cx=${l.x} cy=${l.y} r=${c?3.2:2.2} fill="${c?'#e8863a':k?'#8b869a':'#2a2836'}"/><text x=${l.x} y=${l.y+7} font-size=3.6 text-anchor=middle fill="${k?'#e9e6f0':'#6b667a'}">${esc(l.n)}</text>`});
+return `<svg viewBox="0 0 100 100" style="width:100%;background:#12111a;border-radius:12px">${e}${n}</svg><div class=card><b>Ты здесь: ${esc(S.loc)}</b><br><span class=mut>${esc(by[S.loc].d)}</span></div>`}
+function F(){return S.w.facs.map(f=>{const r=S.rep[f.n]||0;return `<div class=card><b>${esc(f.n)}</b> <span class=mut>${r>0?'+':''}${r}</span><div class=mut>${esc(f.d)}</div><div class=bar><i style="width:${(r+100)/2}%;background:${r<0?'var(--hp)':'var(--ac)'}"></i></div></div>`}).join('')}
+function Q(){const g=(st,n)=>{const l=S.quests.filter(q=>q.st==st);return l.length?`<h3>${n}</h3>`+l.map(q=>`<div class=card><b>${esc(q.title)}</b><div class=mut>${esc(q.desc)}</div></div>`).join(''):''};return g('active','Активные')+g('done','Выполнены')+g('failed','Провалены')}
+function P(){return `<div class=card><b>Что было</b><p class=mut>${esc(S.summary||'Пока коротко: история только началась.')}</p></div><div class=card><b>Важные факты</b>${S.facts.length?S.facts.map(f=>`<p class=mut>• ${esc(f)}</p>`).join(''):'<p class=mut>Пока пусто.</p>'}</div>`}
+function Z(){const l=S.loc,st=S.stor[l]||[],it=S.hero.items,o=Object.entries(S.stor).filter(([k,x])=>k!=l&&x.length);
+return `<div class=card><b>Склад: ${esc(l)}</b> <span class=mut>${st.length}/20</span>${st.map(i=>`<div class=row>${esc(i)}<button class=g data-i="${esc(i)}" onclick="stash('take',this)">Взять</button></div>`).join('')||'<p class=mut>Пусто</p>'}</div><div class=card><b>Рюкзак</b>${it.map(i=>`<div class=row>${esc(i)}<button class=g data-i="${esc(i)}" onclick="stash('put',this)">Сдать</button></div>`).join('')||'<p class=mut>Пусто</p>'}</div>${o.length?`<div class=card><b>В других местах</b>${o.map(([k,x])=>`<p class=mut>${esc(k)}: ${x.map(esc).join(', ')}</p>`).join('')}</div>`:''}`}
+async function stash(op,e){const r=await api('stash',{sid,op,item:e.dataset.i});if(!r.detail)S={...S,...r};sh()}
+function N(){const l=Object.entries(S.npcs).sort((a,b)=>(b[1].t||0)-(a[1].t||0)),lab=r=>r<=-60?'враг':r<=-20?'недоверие':r<20?'нейтрально':r<60?'симпатия':'союзник';
+return l.length?l.map(([k,e])=>`<div class=card><b>${esc(k)}</b> <span class=mut>${lab(e.rel)} (${e.rel>0?'+':''}${e.rel})</span><div class=mut>${esc(e.d)}</div><div class=bar><i style="width:${(e.rel+100)/2}%;background:${e.rel<0?'var(--hp)':'var(--ac)'}"></i></div>${e.note?`<div class=mut><i>${esc(e.note)}</i></div>`:''}</div>`).join(''):'<p class=mut style="margin:12px">Пока ты никого не знаешь по имени.</p>'}
+cat();
+</script></body></html>
